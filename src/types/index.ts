@@ -21,9 +21,7 @@ export interface FichaPaciente {
 
 export interface Bed {
   id: string; 
-  pacienteId?: string | undefined;
-  leitoId?: string | undefined;
-  internacaoId?: string | undefined;
+  internacaoId?: string; 
   name: string;
   hr: number;
   hrSeries: number[];
@@ -98,7 +96,7 @@ export interface Doctor {
   nome: string;
   especialidade: string;
   crm: string;
-  turno: "manhã" | "tarde" | "noite" | "nao-definido";
+  turno: "manhã" | "tarde" | "noite";
   horarioInicio: string; 
   horarioFim: string;    
   plantao: boolean;

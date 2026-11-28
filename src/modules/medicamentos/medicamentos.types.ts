@@ -10,7 +10,7 @@ export interface Medicamento {
 }
 
 export interface NovoMedicamentoInput {
-  internacaoId: number | string;
+  internacaoId?: number | string | undefined;
   leito: string;
   paciente: string;
   nome: string;

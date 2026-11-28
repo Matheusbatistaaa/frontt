@@ -1,8 +1,7 @@
 import React, { useState, useRef, useCallback } from "react";
 import { X, Camera, CameraOff, Loader2, Trash2, Terminal } from "lucide-react";
 import { COLORS } from "../../config/colors";
-import { testAi, dataUrlToBase64, captureFrame, type TestAiResponse } from "../../lib/detection";
-import { formatTimeInBrazil } from "../../lib/dateTime";
+import { testAi, dataUrlToBase64, captureFrame } from "../../lib/detection";
 import { moodMeta } from "../../config/mockData";
 import { MoodType } from "../../types";
 
@@ -17,12 +16,18 @@ export const TestAiModal: React.FC<TestAiModalProps> = ({ open, onClose }) => {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<TestAiResponse | null>(null);
+  const [testResult, setTestResult] = useState<{
+    estadoFisiologico: string;
+    confiancaFisiologica: number;
+    estadoEmocional: string | null;
+    confiancaEmocional: number | null;
+    allProbabilities: Record<string, number>;
+  } | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
 
   const addLog = useCallback((msg: string) => {
-    setLogs((prev) => [...prev.slice(-50), `[${formatTimeInBrazil()}] ${msg}`]);
+    setLogs((prev) => [...prev.slice(-50), `[${new Date().toLocaleTimeString()}] ${msg}`]);
   }, []);
 
   const stopCamera = useCallback(() => {
@@ -75,18 +80,17 @@ export const TestAiModal: React.FC<TestAiModalProps> = ({ open, onClose }) => {
       }
       setCameraActive(true);
       addLog("Câmera iniciada");
-    } catch (err: unknown) {
-      const nome = err instanceof Error ? err.name : "";
+    } catch (err: any) {
       const msg =
-        nome === "NotAllowedError"
+        err?.name === "NotAllowedError"
           ? "Permissão de câmera negada. Permita acesso nas configurações do navegador."
-          : nome === "NotFoundError"
+          : err?.name === "NotFoundError"
           ? "Nenhuma câmera encontrada"
-          : nome === "NotReadableError"
+          : err?.name === "NotReadableError"
           ? "Câmera em uso por outro app"
-          : nome === "AbortError"
+          : err?.name === "AbortError"
           ? "Reprodução interrompida. Tente novamente."
-          : "Erro ao acessar câmera: " + (err instanceof Error ? err.message : "erro desconhecido");
+          : "Erro ao acessar câmera: " + (err?.message || err?.name);
       setCameraError(msg);
       addLog(`Erro: ${msg}`);
     }
@@ -107,8 +111,8 @@ export const TestAiModal: React.FC<TestAiModalProps> = ({ open, onClose }) => {
 
       setTestResult(result);
       addLog(`Resultado: ${result.estadoFisiologico} | ${result.estadoEmocional ?? "N/A"}`);
-    } catch (err: unknown) {
-      addLog(`Erro no teste: ${err instanceof Error ? err.message : "erro desconhecido"}`);
+    } catch (err: any) {
+      addLog(`Erro no teste: ${err?.message || err}`);
     } finally {
       setIsTesting(false);
     }

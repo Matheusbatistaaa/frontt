@@ -1,52 +1,59 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 
-interface AdministracaoComPrescricao {
-  id: string | number;
-  status: string;
-  data_hora_planejada: string | null;
-  prescricao: {
-    internacao_id: string | number;
-    via_administracao: string | null;
-    medicamento: { nome: string | null } | null;
-    internacao: {
-      paciente: { nome: string | null } | null;
-      leito: { numero: string | null } | null;
-    } | null;
-  } | null;
-}
-
 export function useAdministracoes(internacaoId?: string) {
-  return useQuery<AdministracaoComPrescricao[]>({
+  return useQuery({
     queryKey: ['administracoes', internacaoId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('administracoes_medicamento')
-        .select(`
-          id,
-          status,
-          data_hora_planejada,
+      try {
+        let query = supabase.from('administracoes_medicamento').select(`
+          *,
           prescricao:prescricoes_medicamentos(
-            internacao_id,
-            via_administracao,
-            medicamento:medicamentos(nome),
+            *,
+            medicamento:medicamentos(nome, forma_farmaceutica),
             internacao:internacoes(
               paciente:pacientes(nome),
               leito:leitos(numero)
             )
           )
-        `)
-        .order('data_hora_planejada', { ascending: true })
-        .returns<AdministracaoComPrescricao[]>();
+        `);
 
-      if (error) throw error;
-      const administracoes = data ?? [];
-      return internacaoId
-        ? administracoes.filter(
-            (administracao) =>
-              String(administracao.prescricao?.internacao_id) === internacaoId,
+        const { data, error } = await query;
+        if (!error && data && data.length > 0) {
+          if (internacaoId) {
+            return data.filter((d: any) => d.prescricao?.internacao_id?.toString() === String(internacaoId));
+          }
+          return data;
+        }
+      } catch (err) {
+        console.warn('[useAdministracoes] Tentativa com prescricao falhou:', err);
+      }
+
+      try {
+        let query = supabase.from('administracoes_medicamento').select(`
+          *,
+          medicamento:medicamentos(nome, forma),
+          internacao:internacoes(
+            paciente:pacientes(nome),
+            leito:leitos(numero)
           )
-        : administracoes;
+        `);
+        const { data, error } = await query;
+        if (!error && data && data.length > 0) {
+          return data.map((d: any) => ({
+            ...d,
+            prescricao: {
+              medicamento: d.medicamento,
+              internacao: d.internacao,
+              via_administracao: d.medicamento?.forma || 'Oral',
+            },
+            data_hora_planejada: d.horario_previsto,
+          }));
+        }
+      } catch {}      try {
+        const { data } = await supabase.from('administracoes_medicamento').select('*');
+        if (data && data.length > 0) return data;
+      } catch {}      return [];
     },
     retry: 1,
   });
