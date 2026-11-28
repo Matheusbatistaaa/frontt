@@ -47,13 +47,34 @@ export const Visitas: React.FC = () => {
     setModalOpen(false);
 
     try {
+      let isoEntrada = new Date().toISOString();
+      if (visita.entrada && visita.entrada !== "---") {
+        const [h, m] = visita.entrada.split(":");
+        if (h && m) {
+          const d = new Date();
+          d.setHours(Number(h), Number(m), 0, 0);
+          isoEntrada = d.toISOString();
+        }
+      }
+
+      let isoSaida: string | null = null;
+      if (visita.saida && visita.saida !== "---") {
+        const [h, m] = visita.saida.split(":");
+        if (h && m) {
+          const d = new Date();
+          d.setHours(Number(h), Number(m), 0, 0);
+          isoSaida = d.toISOString();
+        }
+      }
+
       const { error } = await supabase
         .from("visitantes")
         .insert({
           paciente_id: 1,
           nome_visitante: visita.visitante,
           parentesco: visita.parentesco,
-          data_entrada: new Date().toISOString(),
+          data_entrada: isoEntrada,
+          data_saida: isoSaida,
           status: "agendada",
         });
 

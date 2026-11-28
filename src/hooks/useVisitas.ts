@@ -26,8 +26,14 @@ export function useVisitas() {
       }
 
       return (data ?? []).map((v: any, index: number) => {
-        const formatTime = (ts: string | null) =>
-          ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '---';
+        const formatTime = (ts: string | null) => {
+          if (!ts) return '---';
+          const iso = ts.endsWith('Z') || ts.includes('+') ? ts : ts + 'Z';
+          const d = new Date(iso);
+          return isNaN(d.getTime())
+            ? '---'
+            : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        };
 
         return {
           id: String(v.id),

@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { TopBar } from "../../../shared/components";
 import { Bed, Doctor } from "../../../types";
-import { beds, doctors as mockDoctors } from "../../../config/mockData";
+import { beds as mockBeds, doctors as mockDoctors } from "../../../config/mockData";
 import { DoctorCard } from "../../../components/DoctorCard";
 import { DoctorModal } from "../../../components/modals/DoctorModal";
 import { SearchInput } from "../../../components/SearchInput";
-import { useMedicos } from "../../../hooks";
+import { useMedicos, useInternacoes } from "../../../hooks";
 
 interface DashMedicosProps {
   onOpenBed: (bed: Bed) => void;
@@ -13,9 +13,42 @@ interface DashMedicosProps {
 
 export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
   const { data: dbDoctors = [] } = useMedicos();
+  const { data: internacoes = [] } = useInternacoes();
   const [doctorsState, setDoctorsState] = useState<Doctor[]>(mockDoctors);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+
+  const allBeds = useMemo(() => {
+    if (internacoes && internacoes.length > 0) {
+      return internacoes.map((int: any) => ({
+        id: String(int.leito?.numero ?? "??"),
+        internacaoId: String(int.id),
+        name: int.paciente?.nome || "Desconhecido",
+        hr: 78,
+        hrSeries: [72, 75, 76, 78, 80, 78],
+        mood: "neutro" as import("../../../types").MoodType,
+        conf: 90,
+        risk: (int.risco || "normal") as import("../../../types").RiskLevel,
+        acordado: true,
+        ts: "agora",
+        status: (int.ativo ? "internado" : "alta") as import("../../../types").PatientStatus,
+        ficha: {
+          cpf: int.paciente?.cpf,
+          dataNascimento: int.paciente?.data_nascimento,
+          genero: int.paciente?.genero,
+          convenio: int.paciente?.convenio,
+          telefone: int.paciente?.telefone,
+          contatoEmergencia: int.paciente?.contato_emergencia,
+          numeroEmergencia: int.paciente?.numero_emergencia,
+          alergias: int.paciente?.alergias,
+          diagnostico: int.diagnostico_principal,
+          observacoes: int.observacoes,
+          dataEntrada: int.data_internacao,
+        },
+      }));
+    }
+    return mockBeds;
+  }, [internacoes]);
 
   useEffect(() => {
     if (dbDoctors && dbDoctors.length > 0) {
@@ -51,7 +84,7 @@ export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
             <DoctorCard
               key={doctor.id}
               doctor={doctor}
-              beds={beds}
+              beds={allBeds}
               onOpenModal={setSelectedDoctor}
             />
           ))}
@@ -62,7 +95,7 @@ export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
         <DoctorModal
           key={selectedDoctor.id}
           doctor={selectedDoctor}
-          allBeds={beds}
+          allBeds={allBeds}
           onClose={() => setSelectedDoctor(null)}
           onSave={handleSaveDoctor}
           onSelectPatient={(bed) => {
