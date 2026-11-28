@@ -7,3 +7,5 @@ export * from './useAdministracoes';
 export * from './useVisitas';
 export * from './useCalendario';
 export * from './useEstoque';
+export * from './useMedicos';
+export * from './usePacientes';

@@ -16,7 +16,11 @@ export const NovaVisitaModal: React.FC<NovaVisitaModalProps> = ({ onClose, onSub
   const [leito, setLeito] = useState("");
   const [visitante, setVisitante] = useState("");
   const [parentesco, setParentesco] = useState("");
-  const [entrada, setEntrada] = useState("");
+  const getHoraAtual = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  const [entrada, setEntrada] = useState(getHoraAtual);
   const [saida, setSaida] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 

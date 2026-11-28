@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, X, User, ChevronRight } from "lucide-react";
 import { Paciente } from "../../modules/prontuario/Prontuario.types";
+import { usePacientes } from "../../hooks";
 import {
   selecionarPacienteStyles as styles,
   getPatientRowStyle,
@@ -11,13 +12,13 @@ interface SelecionarPacienteModalProps {
   onClose?: () => void;
 }
 
-const pacientes: Paciente[] = [
-  { id: "1", nome: "Maria Silva", idade: 28, leito: "12A", sexo: "F", condicao: "Pós-operatório" },
-  { id: "2", nome: "João Pereira", idade: 64, leito: "07B", sexo: "M", condicao: "Insuficiência respiratória" },
-  { id: "3", nome: "Ana Costa", idade: 45, leito: "03A", sexo: "F", condicao: "Sepse" },
-  { id: "4", nome: "Carlos Mendes", idade: 71, leito: "09C", sexo: "M", condicao: "AVC isquêmico" },
-  { id: "5", nome: "Beatriz Santos", idade: 33, leito: "05A", sexo: "F", condicao: "Observação clínica" },
-  { id: "6", nome: "Roberto Lima", idade: 58, leito: "11B", sexo: "M", condicao: "Politrauma" },
+const PACIENTES_FALLBACK: Paciente[] = [
+  { id: "1", nome: "Maria Silva", idade: 28, leito: "402", sexo: "F", condicao: "Pós-operatório cardíaco" },
+  { id: "2", nome: "João Andrade", idade: 64, leito: "403", sexo: "M", condicao: "Insuficiência respiratória" },
+  { id: "3", nome: "Rosa Costa", idade: 45, leito: "404", sexo: "F", condicao: "Pneumonia grave" },
+  { id: "4", nome: "Ana Nunes", idade: 71, leito: "405", sexo: "F", condicao: "AVC isquêmico" },
+  { id: "5", nome: "Carlos Prado", idade: 33, leito: "406", sexo: "M", condicao: "Pós-operatório ortopédico" },
+  { id: "6", nome: "Luis Ferreira", idade: 58, leito: "407", sexo: "M", condicao: "Insuficiência cardíaca" },
 ];
 
 export function SelecionarPacienteModal({
@@ -25,16 +26,20 @@ export function SelecionarPacienteModal({
   onClose,
 }: SelecionarPacienteModalProps) {
   const [busca, setBusca] = useState("");
+  const { data: pacientesDb = [] } = usePacientes();
+
+  const listaPacientes = pacientesDb.length > 0 ? pacientesDb : PACIENTES_FALLBACK;
 
   const pacientesFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
-    if (!termo) return pacientes;
-    return pacientes.filter(
+    if (!termo) return listaPacientes;
+    return listaPacientes.filter(
       (p) =>
         p.nome.toLowerCase().includes(termo) ||
-        p.leito.toLowerCase().includes(termo)
+        p.leito.toLowerCase().includes(termo) ||
+        (p.condicao && p.condicao.toLowerCase().includes(termo))
     );
-  }, [busca]);
+  }, [busca, listaPacientes]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4" style={styles.overlay}>
@@ -48,7 +53,7 @@ export function SelecionarPacienteModal({
               Selecionar paciente
             </h2>
             <p className="text-[11px] sm:text-[12px] truncate" style={styles.subtitle}>
-              Escolha o paciente para abrir o prontuário
+              Escolha o paciente para abrir o prontuário ({listaPacientes.length} cadastrados)
             </p>
           </div>
           {onClose && (
@@ -87,7 +92,7 @@ export function SelecionarPacienteModal({
                 <button
                   key={paciente.id}
                   onClick={() => onSelect(paciente)}
-                  className="flex items-center gap-2.5 sm:gap-3 w-full text-left px-2.5 sm:px-3 py-2 sm:py-2.5 border"
+                  className="flex items-center gap-2.5 sm:gap-3 w-full text-left px-2.5 sm:px-3 py-2 sm:py-2.5 border transition-colors hover:bg-black/5"
                   style={getPatientRowStyle()}
                 >
                   <div
@@ -101,7 +106,7 @@ export function SelecionarPacienteModal({
                       {paciente.nome}
                     </p>
                     <p className="text-[10.5px] sm:text-[11.5px] truncate" style={styles.patientMeta}>
-                      Leito {paciente.leito} • {paciente.idade} anos • {paciente.condicao}
+                      Leito {paciente.leito} • {paciente.idade ? `${paciente.idade} anos • ` : ""}{paciente.condicao}
                     </p>
                   </div>
                   <ChevronRight size={15} color={styles.chevronColor as string} className="shrink-0" />

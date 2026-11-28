@@ -102,11 +102,23 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     window.setTimeout(() => setAnnouncement(message), 30);
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     if (synth) {
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(message);
-      utterance.lang = current.idioma;
-      utterance.rate = 1;
-      synth.speak(utterance);
+      try {
+        synth.cancel();
+        if (synth.paused) {
+          synth.resume();
+        }
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = current.idioma || "pt-BR";
+        utterance.rate = 1;
+        const voices = synth.getVoices();
+        const ptVoice = voices.find((v) => v.lang.startsWith("pt") || v.lang.startsWith("pt-BR"));
+        if (ptVoice) {
+          utterance.voice = ptVoice;
+        }
+        synth.speak(utterance);
+      } catch (err) {
+        console.warn("[Acessibilidade] Falha ao sintetizar voz:", err);
+      }
     }
   }, []);
 

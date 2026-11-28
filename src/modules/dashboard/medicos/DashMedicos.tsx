@@ -1,19 +1,27 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { TopBar } from "../../../shared/components";
 import { Bed, Doctor } from "../../../types";
-import { beds, doctors } from "../../../config/mockData";
+import { beds, doctors as mockDoctors } from "../../../config/mockData";
 import { DoctorCard } from "../../../components/DoctorCard";
 import { DoctorModal } from "../../../components/modals/DoctorModal";
 import { SearchInput } from "../../../components/SearchInput";
+import { useMedicos } from "../../../hooks";
 
 interface DashMedicosProps {
   onOpenBed: (bed: Bed) => void;
 }
 
 export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
-  const [doctorsState, setDoctorsState] = useState<Doctor[]>(doctors);
+  const { data: dbDoctors = [] } = useMedicos();
+  const [doctorsState, setDoctorsState] = useState<Doctor[]>(mockDoctors);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+
+  useEffect(() => {
+    if (dbDoctors && dbDoctors.length > 0) {
+      setDoctorsState(dbDoctors);
+    }
+  }, [dbDoctors]);
 
   const handleSaveDoctor = (updatedDoctor: Doctor) => {
     setDoctorsState((prev) => prev.map((d) => (d.id === updatedDoctor.id ? updatedDoctor : d)));
@@ -23,7 +31,8 @@ export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
 
   const filteredDoctors = doctorsState.filter((doctor) =>
     doctor.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor.especialidade.toLowerCase().includes(searchTerm.toLowerCase())
+    doctor.especialidade.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (doctor.crm && doctor.crm.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   return (
