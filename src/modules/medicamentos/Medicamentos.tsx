@@ -181,7 +181,7 @@ export const Medicamentos: React.FC = () => {
     }
   };
 
-  const pendentesOuAtrasados = items.filter((m) => m.status !== "administrado").length;
+  const atrasadas = items.filter((m) => m.status === "atrasado").length;
 
   return (
     <div className="flex flex-col flex-1 overflow-x-hidden">
@@ -190,10 +190,9 @@ export const Medicamentos: React.FC = () => {
       </div>
 
       <div className="flex items-center justify-between px-3 sm:px-6 md:px-8 pt-4 sm:pt-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 flex-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 flex-1">
           <KPICard icon={Pill} label="Doses programadas hoje" value={items.length} accent={COLORS.slate} />
-          <KPICard icon={Clock} label="Pendentes / atrasadas" value={pendentesOuAtrasados} accent={COLORS.orange} />
-          <KPICard icon={AlertCircle} label="Atrasadas" value={items.filter((m) => m.status === "atrasado").length} accent={COLORS.red} />
+          <KPICard icon={AlertCircle} label="Atrasadas" value={atrasadas} accent={COLORS.red} />
         </div>
       </div>
 
