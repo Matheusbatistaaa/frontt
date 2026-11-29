@@ -7,7 +7,7 @@ import { signOut } from "./lib/auth";
 import { FontsAndStyles } from "./config/fonts";
 import { COLORS } from "./config/colors";
 import { Sidebar, MobileNavbar } from "./shared/components";
-import { AccessibilityProvider } from "./shared/accessibility";
+import { AccessibilityProvider, useAccessibility } from "./shared/accessibility";
 import { useIsMobile } from "./hooks/use-mobile";
 import { LandingScreen } from "./modules/landingpage";
 import { LoginScreen } from "./modules/auth";
@@ -24,7 +24,21 @@ import { beds } from "./config/mockData";
 import { Prontuario } from "./modules/prontuario";
 import { Bed } from "./types";
 
-export default function PerceptAIPrototype() {
+const PAGE_NAMES: Record<string, string> = {
+  "dash-pacientes": "Dashboard de Pacientes",
+  "dash-medicos": "Dashboard de Médicos",
+  "info-ia": "Informações e Análise IA",
+  "estoque": "Estoque",
+  "acessibilidade": "Acessibilidade",
+  "medicamentos": "Medicamentos",
+  "cadastro": "Cadastro de Pacientes",
+  "visitas": "Controle de Visitas",
+  "calendario": "Calendário",
+  "prontuario": "Prontuário Médico",
+};
+
+function PerceptAIApp() {
+  const { prefs, announce } = useAccessibility();
   const [loggedIn, setLoggedIn] = useState(false);
   const [page, setPage] = useState("dash-pacientes");
   const [selectedBed, setSelectedBed] = useState<Bed>(
@@ -53,11 +67,17 @@ export default function PerceptAIPrototype() {
     if (key === "login") {
       try {
         await signOut();
-      } catch {}      setLoggedIn(false);
+      } catch {}
+      setLoggedIn(false);
+      if (prefs.leitor) announce("Sessão encerrada");
       return;
     }
     setPage(key);
     setIsMobileNavbarOpen(false);
+    if (prefs.leitor) {
+      const nomePagina = PAGE_NAMES[key] || key;
+      announce(`Abrindo ${nomePagina}`);
+    }
   };
 
   const toggleMobileNavbar = () => {
@@ -67,17 +87,17 @@ export default function PerceptAIPrototype() {
   const openBed = (bed: Bed) => {
     setSelectedBed(bed);
     setPage("info-ia");
+    if (prefs.leitor) announce(`Abrindo leito ${bed.id}, paciente ${bed.name}`);
   };
 
   const openProntuario = (bed: Bed) => {
     setProntuarioBed(bed);
     setPage("prontuario");
+    if (prefs.leitor) announce(`Abrindo prontuário do leito ${bed.id}, paciente ${bed.name}`);
   };
 
   return (
-    <QueryClientProvider client={queryClient}>
-    <AccessibilityProvider>
-      <div className="w-full h-screen" style={{ background: COLORS.bg }}>
+    <div className="w-full h-screen" style={{ background: COLORS.bg }}>
       {FontsAndStyles()}
 
       <Toaster
@@ -214,7 +234,15 @@ export default function PerceptAIPrototype() {
         </div>
       )}
     </div>
-    </AccessibilityProvider>
+  );
+}
+
+export default function PerceptAIPrototype() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AccessibilityProvider>
+        <PerceptAIApp />
+      </AccessibilityProvider>
     </QueryClientProvider>
   );
 }

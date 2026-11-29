@@ -6,13 +6,17 @@ import { DoctorCard } from "../../../components/DoctorCard";
 import { DoctorModal } from "../../../components/modals/DoctorModal";
 import { SearchInput } from "../../../components/SearchInput";
 import { useMedicos, useInternacoes } from "../../../hooks";
+import { supabase } from "../../../lib/supabase";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface DashMedicosProps {
   onOpenBed: (bed: Bed) => void;
 }
 
 export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
-  const { data: dbDoctors = [] } = useMedicos();
+  const queryClient = useQueryClient();
+  const { data: dbDoctors = [], refetch: refetchDoctors } = useMedicos();
   const { data: internacoes = [] } = useInternacoes();
   const [doctorsState, setDoctorsState] = useState<Doctor[]>(mockDoctors);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
@@ -56,8 +60,44 @@ export const DashMedicos: React.FC<DashMedicosProps> = ({ onOpenBed }) => {
     }
   }, [dbDoctors]);
 
-  const handleSaveDoctor = (updatedDoctor: Doctor) => {
+  const handleSaveDoctor = async (updatedDoctor: Doctor) => {
     setDoctorsState((prev) => prev.map((d) => (d.id === updatedDoctor.id ? updatedDoctor : d)));
+    toast.success("Dados do médico atualizados!");
+
+    const doctorId = Number(updatedDoctor.id);
+    if (!isNaN(doctorId)) {
+      try {
+        const novosPacientes = updatedDoctor.pacientes || [];
+        const internacoesIds = novosPacientes.map((p) => {
+          const num = Number(p);
+          if (!isNaN(num) && num > 100) {
+            const found = allBeds.find((b) => b.id === p);
+            return found?.internacaoId ? Number(found.internacaoId) : null;
+          }
+          return !isNaN(num) ? num : null;
+        }).filter((id): id is number => id !== null);
+
+        // Desassocia internações anteriores desse médico que não estão mais selecionadas
+        await supabase
+          .from("internacoes")
+          .update({ medico_responsavel_id: null })
+          .eq("medico_responsavel_id", doctorId);
+
+        // Associa as internações selecionadas
+        if (internacoesIds.length > 0) {
+          await supabase
+            .from("internacoes")
+            .update({ medico_responsavel_id: doctorId })
+            .in("id", internacoesIds);
+        }
+
+        queryClient.invalidateQueries({ queryKey: ["internacoes"] });
+        queryClient.invalidateQueries({ queryKey: ["medicos"] });
+        refetchDoctors();
+      } catch (err) {
+        console.warn("Aviso ao persistir médico no banco:", err);
+      }
+    }
   };
 
   const emPlantao = doctorsState.filter((d) => d.plantao).length;

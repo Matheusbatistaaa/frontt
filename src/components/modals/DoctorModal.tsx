@@ -123,10 +123,11 @@ export const DoctorModal: React.FC<DoctorModalProps> = ({ doctor, allBeds, onClo
           </p>
           <div className="space-y-1 max-h-48 overflow-y-auto">
             {internados.map((bed) => {
-              const isChecked = pacientesSelecionados.includes(bed.id);
+              const bedKey = bed.internacaoId || bed.id;
+              const isChecked = pacientesSelecionados.includes(bedKey) || pacientesSelecionados.includes(bed.id);
               return (
                 <div
-                  key={bed.id}
+                  key={bedKey}
                   className="flex items-center justify-between p-2 gap-2"
                   style={styles.patientRow}
                 >
@@ -134,7 +135,7 @@ export const DoctorModal: React.FC<DoctorModalProps> = ({ doctor, allBeds, onClo
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => togglePaciente(bed.id)}
+                      onChange={() => togglePaciente(bedKey)}
                       className="shrink-0"
                     />
                     <span className="text-xs sm:text-sm truncate" style={styles.patientName}>

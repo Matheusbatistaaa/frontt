@@ -13,6 +13,7 @@ import {
   UserCog,
 } from "lucide-react";
 import { TopBar } from "../../shared/components";
+import { supabase } from "../../lib/supabase";
 import {
   prontuarioStyles as styles,
   getRemoveButtonStyle,
@@ -245,8 +246,25 @@ export function Prontuario({ bed }: ProntuarioProps) {
     setModalTrocarAberto(true);
   };
 
-  const handleSalvar = () => {
+  const handleSalvar = async () => {
     toast.success("Prontuário atualizado e salvo com sucesso!");
+
+    if (pacienteSelecionado?.internacaoId) {
+      try {
+        const intId = Number(pacienteSelecionado.internacaoId);
+        if (!isNaN(intId)) {
+          await supabase
+            .from("internacoes")
+            .update({
+              diagnostico_principal: avaliacao || pacienteSelecionado.condicao || undefined,
+              observacoes: orientacoes || queixaPrincipal || undefined,
+            })
+            .eq("id", intId);
+        }
+      } catch (err) {
+        console.warn("Aviso ao salvar evolução no banco:", err);
+      }
+    }
   };
 
   if (!pacienteSelecionado) {
