@@ -62,3 +62,9 @@ export const getFichaButtonStyle = () => ({
   background: COLORS.bg,
   color: COLORS.slate,
 });
+
+export const getAltaButtonStyle = () => ({
+  borderColor: COLORS.red,
+  background: COLORS.redSoft,
+  color: COLORS.red,
+});

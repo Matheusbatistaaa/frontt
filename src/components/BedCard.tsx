@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronRight, ClipboardList, FileText } from "lucide-react";
+import { ChevronRight, ClipboardList, FileText, LogOut } from "lucide-react";
 import { RiskLevel, MoodType } from "../types";
 import { BedCardProps } from "../modules/dashboard/dashboard.types";
 import { useSinaisVitais, useExpressoes } from "../hooks";
@@ -13,6 +13,7 @@ import {
   getHrBarStyle,
   getStatusToggleStyle,
   getFichaButtonStyle,
+  getAltaButtonStyle,
 } from "./styles/BedCard.styles";
 
 const RISK_OPTIONS: { value: RiskLevel; label: string }[] = [
@@ -21,7 +22,7 @@ const RISK_OPTIONS: { value: RiskLevel; label: string }[] = [
   { value: "critical", label: "Crítico" },
 ];
 
-export const BedCard: React.FC<BedCardProps> = ({ bed, onSelect, onChangeRisk, onToggleStatus, onOpenFicha, onOpenProntuario }) => {
+export const BedCard: React.FC<BedCardProps> = ({ bed, onSelect, onChangeRisk, onDarAlta, onOpenFicha, onOpenProntuario }) => {
   const isInternado = bed.status === "internado";
   const internacaoId = isInternado ? bed.internacaoId : undefined;
 
@@ -65,17 +66,12 @@ export const BedCard: React.FC<BedCardProps> = ({ bed, onSelect, onChangeRisk, o
         </button>
 
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleStatus(bed.id);
-            }}
+          <span
             className="text-[9.5px] sm:text-[10px] font-semibold px-2 py-0.5 rounded"
             style={getStatusToggleStyle(isInternado)}
           >
             {isInternado ? "Internado" : "Alta"}
-          </button>
+          </span>
 
           {isInternado && (
             <select
@@ -168,6 +164,20 @@ export const BedCard: React.FC<BedCardProps> = ({ bed, onSelect, onChangeRisk, o
                 >
                   <ClipboardList size={12} />
                   Prontuário
+                </button>
+              )}
+              {onDarAlta && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDarAlta(bed);
+                  }}
+                  className="flex items-center gap-1 text-[10.5px] sm:text-[11px] font-semibold px-2 py-1 border transition-opacity hover:opacity-80"
+                  style={getAltaButtonStyle()}
+                >
+                  <LogOut size={12} />
+                  Dar alta
                 </button>
               )}
               <ChevronRight

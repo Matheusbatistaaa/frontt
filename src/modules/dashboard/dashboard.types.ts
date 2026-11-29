@@ -9,7 +9,7 @@ export interface BedCardProps {
   bed: Bed;
   onSelect: (bed: Bed) => void;
   onChangeRisk: (bedId: string, risk: RiskLevel) => void;
-  onToggleStatus: (bedId: string) => void;
+  onDarAlta: (bed: Bed) => void;
   onOpenFicha?: (bed: Bed) => void;
   onOpenProntuario?: (bed: Bed) => void;
 }

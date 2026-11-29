@@ -1,14 +1,18 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Filter, ChevronDown } from "lucide-react";
 import { TopBar } from "../../../shared/components";
 import { BedCard } from "../../../components/BedCard";
 import { AlertBanner } from "../../../components/AlertBanner";
 import { SearchInput } from "../../../components/SearchInput";
 import { useInternacoes } from "../../../hooks";
+import { supabase } from "../../../lib/supabase";
 import { Bed, RiskLevel } from "../../../types";
 import { beds as mockBeds, clinicalData } from "../../../config/mockData";
 import { COLORS } from "../../../config/colors";
 import { FichaPacienteModal } from "../../../components/modals/FichaPacienteModal";
+import { ConfirmarAltaModal } from "../../../components/modals/ConfirmarAltaModal";
 import { dashboardStyles as styles, getRiskBadgeStyle, getFilterOptionStyle } from "./Dashboard.styles";
 
 interface DashboardProps {
@@ -23,6 +27,7 @@ const FILTER_OPTIONS: { value: RiskLevel | "all"; label: string }[] = [
 ];
 
 export const Dashboard: React.FC<DashboardProps> = ({ onOpenBed, onOpenProntuario }) => {
+  const queryClient = useQueryClient();
   const { data: internacoes = [], isLoading } = useInternacoes();
 
   const initialBeds = useMemo(() => {
@@ -68,6 +73,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenBed, onOpenProntuari
 
   const [bedsState, setBedsState] = useState<Bed[]>(initialBeds);
   const [fichaBed, setFichaBed] = useState<Bed | null>(null);
+  const [altaBed, setAltaBed] = useState<Bed | null>(null);
+  const [savingAlta, setSavingAlta] = useState(false);
 
   useEffect(() => {
     const hasChanged = initialBeds.some((newBed, i) => {
@@ -100,10 +107,40 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenBed, onOpenProntuari
     ));
   };
 
-  const handleToggleStatus = (bedId: string) => {
-    setBedsState((prev) => prev.map((bed) =>
-      bed.id === bedId ? { ...bed, status: bed.status === "internado" ? "alta" : "internado" } : bed
-    ));
+  const handleConfirmarAlta = async () => {
+    if (!altaBed?.internacaoId || savingAlta) return;
+    setSavingAlta(true);
+    try {
+      const { error: erroInternacao } = await supabase
+        .from("internacoes")
+        .update({
+          ativo: false,
+          data_alta: new Date().toISOString(),
+          motivo_alta: "Alta hospitalar",
+        })
+        .eq("id", altaBed.internacaoId);
+      if (erroInternacao) throw erroInternacao;
+
+      const { error: erroLeito } = await supabase
+        .from("leitos")
+        .update({ status: "livre" })
+        .eq("numero", altaBed.id);
+      if (erroLeito) throw erroLeito;
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["internacoes"] }),
+        queryClient.invalidateQueries({ queryKey: ["medicos"] }),
+        queryClient.invalidateQueries({ queryKey: ["pacientes"] }),
+        queryClient.invalidateQueries({ queryKey: ["estoque"] }),
+      ]);
+      toast.success(`Alta registrada para ${altaBed.name}. Leito ${altaBed.id} liberado.`);
+      setAltaBed(null);
+    } catch (erro) {
+      console.error("[Dashboard] Erro ao dar alta:", erro);
+      toast.error("Não foi possível registrar a alta. Tente novamente.");
+    } finally {
+      setSavingAlta(false);
+    }
   };
 
   const filteredBeds = bedsState.filter((bed) => {
@@ -194,7 +231,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenBed, onOpenProntuari
               bed={bed}
               onSelect={onOpenBed}
               onChangeRisk={handleChangeRisk}
-              onToggleStatus={handleToggleStatus}
+              onDarAlta={setAltaBed}
               onOpenFicha={setFichaBed}
               onOpenProntuario={onOpenProntuario}
             />
@@ -230,6 +267,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ onOpenBed, onOpenProntuari
 
       {fichaBed && (
         <FichaPacienteModal bed={fichaBed} onClose={() => setFichaBed(null)} />
+      )}
+
+      {altaBed && (
+        <ConfirmarAltaModal
+          bed={altaBed}
+          saving={savingAlta}
+          onClose={() => (savingAlta ? undefined : setAltaBed(null))}
+          onConfirm={handleConfirmarAlta}
+        />
       )}
     </div>
   );
