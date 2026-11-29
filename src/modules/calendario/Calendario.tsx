@@ -40,7 +40,15 @@ export const Calendario: React.FC = () => {
 
   const { data: supabaseEvents, refetch } = useCalendario();
 
-  const events = (supabaseEvents && supabaseEvents.length > 0) ? supabaseEvents : localEvents;
+  const events = useMemo(() => {
+    if (supabaseEvents && supabaseEvents.length > 0) {
+      // Mescla eventos do Supabase garantindo que eventos adicionados localmente também apareçam imediatamente
+      const idsNoBanco = new Set(supabaseEvents.map((e) => e.id));
+      const locaisNaoNoBanco = localEvents.filter((e) => !e.id || !idsNoBanco.has(e.id));
+      return [...supabaseEvents, ...locaisNaoNoBanco];
+    }
+    return localEvents;
+  }, [supabaseEvents, localEvents]);
 
   const weekDays = useMemo(() => getWeekDays(referenceDate), [referenceDate]);
   const monthDays = useMemo(() => getMonthGridDays(referenceDate), [referenceDate]);
@@ -56,13 +64,20 @@ export const Calendario: React.FC = () => {
   };
 
   const handleSaveEvento = async (data: NovoEventoFormData) => {
+    const tempId = `temp-${Date.now()}`;
     const novo: EventoCalendario = {
+      id: tempId,
       data: data.data,
       hora: data.hora,
       titulo: data.titulo,
       tipo: data.tipo,
       descricao: data.observacoes || "",
     };
+
+    setLocalEvents((prev) => [novo, ...prev]);
+    toast.success("Evento adicionado ao calendário");
+    setModalOpen(false);
+
     try {
       const inicio = `${data.data}T${data.hora}:00`;
       const fim = `${data.data}T${data.hora}:00`;
@@ -73,17 +88,22 @@ export const Calendario: React.FC = () => {
         data_hora_fim: fim,
         descricao: data.observacoes || "",
       };
-      const { error } = await supabase.from("calendario_eventos").insert(payload);
+      const { data: inserted, error } = await supabase
+        .from("calendario_eventos")
+        .insert(payload)
+        .select()
+        .single();
+
       if (error) throw error;
-      setLocalEvents((prev) => [...prev, novo]);
-      toast.success("Evento adicionado ao calendário");
-      setModalOpen(false);
+
+      if (inserted?.id) {
+        setLocalEvents((prev) =>
+          prev.map((e) => (e.id === tempId ? { ...e, id: String(inserted.id) } : e))
+        );
+      }
       refetch();
     } catch (err) {
-      console.warn("Evento salvo localmente:", err);
-      setLocalEvents((prev) => [...prev, novo]);
-      toast.success("Evento adicionado ao calendário");
-      setModalOpen(false);
+      console.warn("Evento salvo no estado local:", err);
     }
   };
 

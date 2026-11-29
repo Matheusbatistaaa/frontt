@@ -16,17 +16,33 @@ export function useCalendario() {
       }
 
       return (data ?? []).map((row: any) => {
-        const rawDate = row.data_inicio || row.data_hora_inicio || row.criado_em || new Date().toISOString();
-        const inicio = new Date(rawDate);
-        const validDate = isNaN(inicio.getTime()) ? new Date() : inicio;
+        const rawDate = row.data_hora_inicio || row.data_inicio || row.criado_em || "";
+        
+        let dataStr = "";
+        let horaStr = "";
+
+        if (typeof rawDate === "string" && rawDate.includes("T")) {
+          const [dPart, tPart] = rawDate.split("T");
+          dataStr = dPart || "";
+          horaStr = (tPart || "").slice(0, 5);
+        } else if (rawDate) {
+          const inicio = new Date(rawDate);
+          if (!isNaN(inicio.getTime())) {
+            const y = inicio.getFullYear();
+            const m = String(inicio.getMonth() + 1).padStart(2, "0");
+            const d = String(inicio.getDate()).padStart(2, "0");
+            dataStr = `${y}-${m}-${d}`;
+            horaStr = inicio.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          }
+        }
 
         return {
           id: String(row.id),
-          data: validDate.toISOString().split('T')[0] ?? '',
-          hora: validDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          tipo: row.tipo || 'consulta',
-          titulo: row.titulo || 'Evento',
-          descricao: row.descricao || '',
+          data: dataStr || row.data || new Date().toISOString().slice(0, 10),
+          hora: horaStr || row.hora || "08:00",
+          tipo: row.tipo || "consulta",
+          titulo: row.titulo || "Evento",
+          descricao: row.descricao || "",
           dataHoraFim: row.data_hora_fim,
         };
       });
