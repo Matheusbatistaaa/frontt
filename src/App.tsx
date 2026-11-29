@@ -22,6 +22,8 @@ import { Calendario } from "./modules/calendario";
 import { Placeholder } from "./modules/placeholder";
 import { beds } from "./config/mockData";
 import { Prontuario } from "./modules/prontuario";
+import { VLibrasWidget } from "./components/VLibrasWidget";
+import { lerVlibrasAtivo, onVlibrasChange } from "./lib/vlibras";
 import { Bed } from "./types";
 
 const PAGE_NAMES: Record<string, string> = {
@@ -47,7 +49,10 @@ function PerceptAIApp() {
   const [prontuarioBed, setProntuarioBed] = useState<Bed | null>(null);
   const [showLogin, setShowLogin] = useState(false);
   const [isMobileNavbarOpen, setIsMobileNavbarOpen] = useState(false);
+  const [vlibrasAtivo, setVlibrasAtivo] = useState(lerVlibrasAtivo);
   const isMobile = useIsMobile();
+
+  useEffect(() => onVlibrasChange(setVlibrasAtivo), []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -197,6 +202,8 @@ function PerceptAIApp() {
           ),
         }}
       />
+
+      <VLibrasWidget active={loggedIn && vlibrasAtivo} />
 
       {!loggedIn ? (
         !showLogin ? (

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Contrast, Volume2, RotateCcw, Vibrate, Type, Languages, Hand, AlertTriangle, Save, Undo2, Play } from "lucide-react";
 import { toast } from "sonner";
 import { TopBar, ToggleRow } from "../../shared/components";
-import { VLibrasWidget } from "../../components/VLibrasWidget";
+import { lerVlibrasAtivo, salvarVlibrasAtivo } from "../../lib/vlibras";
 import { useAccessibility, type FontSize } from "../../shared/accessibility";
 import {
   acessibilidadeStyles as styles,
@@ -20,7 +20,7 @@ import {
 export const Acessibilidade: React.FC = () => {
   const { draft, setDraft, dirty, save, reset, announce, vibrate } = useAccessibility();
   const { contraste, leitor, reducaoMov, vibracao, fonte } = draft;
-  const [libras, setLibras] = useState(true);
+  const [libras, setLibras] = useState(lerVlibrasAtivo);
 
   const fonteLabels = ["Pequeno", "Padrão", "Grande"];
 
@@ -123,10 +123,10 @@ export const Acessibilidade: React.FC = () => {
             checked={libras}
             onChange={(v) => {
               setLibras(v);
+              salvarVlibrasAtivo(v);
               announce(v ? "Tradutor VLibras ativado" : "Tradutor VLibras desativado", { force: leitor });
             }}
           />
-          <VLibrasWidget active={libras} />
 
           <div className="py-4 flex items-center gap-3">
             <div className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0" style={styles.iconBox}>
