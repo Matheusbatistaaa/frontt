@@ -78,12 +78,13 @@ const criarPaciente = (bed?: Bed | null): Paciente => {
   };
 };
 
-const criarFormularioInicial = (bed?: Bed | null) => {
-  if (!bed) {
+function getDadosIniciaisPaciente(p: Paciente, bed?: Bed | null) {
+  const isPadrao = (p.id === "1" && p.nome === "Maria Silva") || (bed && bed.name === "Maria Silva");
+  if (isPadrao && !bed?.ficha?.diagnostico) {
     return {
       queixaPrincipal: "Paciente refere dor torácica moderada (EVA 6/10) e leve desconforto respiratório no 3º DPO de cirurgia cardíaca.",
       historiaDoenca: "Paciente feminina, 28 anos, internada na UTI pós-cirúrgica após revascularização. Evolui com estabilidade hemodinâmica nas últimas 24h, sem arritmias ou sangramentos.",
-      avaliacao: "Bom estado geral, eupneica, corada, hidratada. Murmúrio vesicular presente bilateralmente, sem ruídos adventícios. Ferida operatória com cicatrização adequada e sem sinais flogísticos.",
+      avaliacao: p.condicao || "Bom estado geral, eupneica, corada, hidratada. Murmúrio vesicular presente bilateralmente, sem ruídos adventícios. Ferida operatória com cicatrização adequada e sem sinais flogísticos.",
       orientacoes: "Manter cabeceira elevada a 30°. Estimular fisioterapia respiratória 2x/dia. Monitorização multiparamétrica e controle álgico otimizado.",
       sinaisVitais: { pa: "120/80", fc: "78", fr: "16", temp: "36.5" } as SinaisVitais,
       prescricoes: [
@@ -99,15 +100,35 @@ const criarFormularioInicial = (bed?: Bed | null) => {
     };
   }
 
+  const condicao = bed?.ficha?.diagnostico || p.condicao;
+  const leito = bed?.id || p.leito;
+  const fc = bed?.hr ? String(bed.hr) : "75";
+  const observacoes = bed?.ficha?.observacoes;
+
   return {
     queixaPrincipal: "",
-    historiaDoenca: "",
-    avaliacao: bed.ficha?.diagnostico ?? "",
-    orientacoes: bed.ficha?.observacoes ?? "",
-    sinaisVitais: { pa: "", fc: String(bed.hr), fr: "", temp: "" } as SinaisVitais,
-    prescricoes: [criarPrescricaoVazia()],
-    exames: [criarExameVazio()],
+    historiaDoenca: condicao
+      ? `Paciente admitido na UTI. Hipótese diagnóstica / condição: ${condicao}.`
+      : "Paciente em acompanhamento hospitalar na UTI.",
+    avaliacao: condicao
+      ? `Quadro clínico estável. Diagnóstico principal: ${condicao}. Monitoramento contínuo em leito ${leito}.`
+      : "Paciente sob cuidados intensivos.",
+    orientacoes: observacoes || "Manter monitorização multiparamétrica contínua. Cabeceira elevada a 30°. Avaliação periódica de sinais vitais.",
+    sinaisVitais: { pa: "120/80", fc, fr: "18", temp: "36.5" } as SinaisVitais,
+    prescricoes: [
+      { id: "p1", medicamento: "Dipirona 1g EV", dose: "1g", frequencia: "6/6h se dor ou febre", duracao: "3 dias", observacoes: "Diluir em 100ml SF 0.9%" },
+      { id: "p2", medicamento: "Omeprazol 40mg EV", dose: "40mg", frequencia: "1x/dia em jejum", duracao: "5 dias", observacoes: "Proteção gástrica" },
+    ] as PrescricaoItem[],
+    exames: [
+      { id: "e1", nome: "Hemograma Completo", tipo: "laboratorial", urgencia: "rotina", observacoes: "Controle de rotina" },
+      { id: "e2", nome: "Gasometria Arterial", tipo: "laboratorial", urgencia: "rotina", observacoes: "Avaliação gasométrica" },
+    ] as ExameItem[],
   };
+}
+
+const criarFormularioInicial = (bed?: Bed | null) => {
+  const p = criarPaciente(bed);
+  return getDadosIniciaisPaciente(p, bed);
 };
 
 interface SectionProps {
@@ -201,38 +222,14 @@ export function Prontuario({ bed }: ProntuarioProps) {
   };
 
   const carregarDadosPaciente = (p: Paciente) => {
-    const isPadrao = p.id === "1" && p.nome === "Maria Silva";
-    if (isPadrao && !bed) {
-      setQueixaPrincipal("Paciente refere dor torácica moderada (EVA 6/10) e leve desconforto respiratório no 3º DPO de cirurgia cardíaca.");
-      setHistoriaDoenca("Paciente feminina, 28 anos, internada na UTI pós-cirúrgica após revascularização. Evolui com estabilidade hemodinâmica nas últimas 24h, sem arritmias ou sangramentos.");
-      setAvaliacao(p.condicao || "Bom estado geral, eupneica, corada, hidratada. Murmúrio vesicular presente bilateralmente, sem ruídos adventícios. Ferida operatória com cicatrização adequada e sem sinais flogísticos.");
-      setOrientacoes("Manter cabeceira elevada a 30°. Estimular fisioterapia respiratória 2x/dia. Monitorização multiparamétrica e controle álgico otimizado.");
-      setSinaisVitais({ pa: "120/80", fc: "78", fr: "16", temp: "36.5" });
-      setPrescricoes([
-        { id: "p1", medicamento: "Morfina 2mg IV", dose: "2mg", frequencia: "4/4h se dor", duracao: "3 dias", observacoes: "Administrar em bólus lento" },
-        { id: "p2", medicamento: "Dipirona 1g EV", dose: "1g", frequencia: "6/6h fixo", duracao: "5 dias", observacoes: "Diluir em 100ml SF 0.9%" },
-        { id: "p3", medicamento: "Enoxaparina 40mg SC", dose: "40mg", frequencia: "1x/dia", duracao: "7 dias", observacoes: "Profilaxia de TVP" },
-      ]);
-      setExames([
-        { id: "e1", nome: "Hemograma Completo", tipo: "laboratorial", urgencia: "urgente", observacoes: "Controle pós-operatório" },
-        { id: "e2", nome: "Gasometria Arterial", tipo: "laboratorial", urgencia: "rotina", observacoes: "Avaliação ventilatória" },
-        { id: "e3", nome: "Eletrocardiograma (ECG)", tipo: "funcional", urgencia: "rotina", observacoes: "Checagem de ritmo sinusal" },
-      ]);
-    } else {
-      setQueixaPrincipal("");
-      setHistoriaDoenca(p.condicao ? `Paciente admitido na UTI. Hipótese diagnóstica / condição: ${p.condicao}.` : "Paciente em acompanhamento hospitalar na UTI.");
-      setAvaliacao(p.condicao ? `Quadro clínico estável. Diagnóstico principal: ${p.condicao}. Monitoramento contínuo em leito ${p.leito}.` : "Paciente sob cuidados intensivos.");
-      setOrientacoes("Manter monitorização multiparamétrica contínua. Cabeceira elevada a 30°. Avaliação periódica de sinais vitais.");
-      setSinaisVitais({ pa: "120/80", fc: "75", fr: "18", temp: "36.5" });
-      setPrescricoes([
-        { id: "p1", medicamento: "Dipirona 1g EV", dose: "1g", frequencia: "6/6h se dor ou febre", duracao: "3 dias", observacoes: "Diluir em 100ml SF 0.9%" },
-        { id: "p2", medicamento: "Omeprazol 40mg EV", dose: "40mg", frequencia: "1x/dia em jejum", duracao: "5 dias", observacoes: "Proteção gástrica" },
-      ]);
-      setExames([
-        { id: "e1", nome: "Hemograma Completo", tipo: "laboratorial", urgencia: "rotina", observacoes: "Controle de rotina" },
-        { id: "e2", nome: "Gasometria Arterial", tipo: "laboratorial", urgencia: "rotina", observacoes: "Avaliação gasométrica" },
-      ]);
-    }
+    const dados = getDadosIniciaisPaciente(p, bed?.name === p.nome ? bed : null);
+    setQueixaPrincipal(dados.queixaPrincipal);
+    setHistoriaDoenca(dados.historiaDoenca);
+    setAvaliacao(dados.avaliacao);
+    setOrientacoes(dados.orientacoes);
+    setSinaisVitais(dados.sinaisVitais);
+    setPrescricoes(dados.prescricoes);
+    setExames(dados.exames);
   };
 
   const handleSelecionarPaciente = (paciente: Paciente) => {
