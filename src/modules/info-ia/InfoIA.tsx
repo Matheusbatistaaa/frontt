@@ -31,6 +31,28 @@ import { InfoIAProps } from "./info-ia.types";
 
 type CameraState = "idle" | "starting" | "active" | "error";
 
+const calcularIdade = (dataNascimento?: string | null): number => {
+  if (!dataNascimento) return 0;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dataNascimento);
+  if (!match) return 0;
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - Number(match[1]);
+  const mes = hoje.getMonth() - (Number(match[2]) - 1);
+  if (mes < 0 || (mes === 0 && hoje.getDate() < Number(match[3]))) idade -= 1;
+  return idade >= 0 ? idade : 0;
+};
+
+const calcularTempoInternacao = (dataInternacao?: string | null): string => {
+  if (!dataInternacao) return "Desconhecida";
+  const inicio = new Date(dataInternacao);
+  if (isNaN(inicio.getTime())) return "Desconhecida";
+  const diffMs = Date.now() - inicio.getTime();
+  const diffDias = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDias <= 0) return "Hoje";
+  if (diffDias === 1) return "1 dia";
+  return `${diffDias} dias`;
+};
+
 export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
   const [currentBed, setCurrentBed] = useState<Bed>(bed);
 
@@ -50,6 +72,20 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
         acordado: true,
         ts: "agora",
         status: (int.ativo ? "internado" : "alta") as import("../../types").PatientStatus,
+        ficha: {
+          cpf: int.paciente?.cpf,
+          dataNascimento: int.paciente?.data_nascimento,
+          genero: int.paciente?.genero,
+          convenio: int.paciente?.convenio,
+          telefone: int.paciente?.telefone,
+          contatoEmergencia: int.paciente?.contato_emergencia,
+          numeroEmergencia: int.paciente?.numero_emergencia,
+          alergias: int.paciente?.alergias,
+          diagnostico: int.diagnostico_principal,
+          dataInternacao: int.data_internacao,
+          medico: int.medico?.nome,
+          observacoes: int.observacoes,
+        },
       }));
       if (!dbBeds.some((b) => b.id === currentBed.id)) {
         return [currentBed, ...dbBeds];
@@ -207,12 +243,29 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
       }))
     : vitalsData;
 
-  const clinical = clinicalData[currentBed.id] ?? {
-    idade: 0,
-    internacao: "Desconhecida",
-    diagnostico: "Sem dados",
-    medico: "Sem Médico",
-    spo2: 0,
+  const activeInternacao = useMemo(() => {
+    return internacoes.find(
+      (int: any) =>
+        (currentBed.internacaoId && String(int.id) === currentBed.internacaoId) ||
+        String(int.leito?.numero) === currentBed.id
+    );
+  }, [internacoes, currentBed]);
+
+  const mockClinical = clinicalData[currentBed.id];
+  const ficha = currentBed.ficha || activeInternacao ? {
+    cpf: currentBed.ficha?.cpf || activeInternacao?.paciente?.cpf,
+    dataNascimento: currentBed.ficha?.dataNascimento || activeInternacao?.paciente?.data_nascimento,
+    diagnostico: currentBed.ficha?.diagnostico || activeInternacao?.diagnostico_principal,
+    dataInternacao: currentBed.ficha?.dataEntrada || activeInternacao?.data_internacao,
+    medico: currentBed.ficha?.medico || activeInternacao?.medico?.nome,
+  } : null;
+
+  const clinical = {
+    idade: ficha?.dataNascimento ? calcularIdade(ficha.dataNascimento) : mockClinical?.idade ?? 0,
+    internacao: ficha?.dataInternacao ? calcularTempoInternacao(ficha.dataInternacao) : mockClinical?.internacao ?? "Desconhecida",
+    diagnostico: ficha?.diagnostico || mockClinical?.diagnostico || "Sem dados",
+    medico: ficha?.medico || mockClinical?.medico || "Sem Médico",
+    spo2: mockClinical?.spo2 ?? 0,
   };
 
   return (
