@@ -691,13 +691,13 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
                 <LiveMoodIcon size={18} color={liveMood.color} />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold" style={{ color: COLORS.ink }}>
-                    IA Detectou: {liveMood.label}
+                    Fisiológico: {detectedEmotion === "dormindo" ? "Dormindo" : "Acordado"}
                   </p>
-                  {detectedEmotion === "dormindo" && (
-                    <p className="text-[11px]" style={{ color: COLORS.slate }}>
-                      Emoção não avaliada durante o sono.
-                    </p>
-                  )}
+                  <p className="text-[11px]" style={{ color: COLORS.slate }}>
+                    {detectedEmotion === "dormindo"
+                      ? "Emoção não avaliada durante o sono."
+                      : `Emoção: ${liveMood.label}${detectedConf ? ` (${detectedConf}%)` : ""}`}
+                  </p>
                 </div>
               </div>
             )}
