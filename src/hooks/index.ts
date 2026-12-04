@@ -2,6 +2,8 @@ export * from './useAuth';
 export * from './useInternacoes';
 export * from './useSinaisVitais';
 export * from './useExpressoes';
+export * from './useResumoEmocoes';
+export * from './useEventosNeurologicos';
 export * from './useMedicamentos';
 export * from './useAdministracoes';
 export * from './useVisitas';

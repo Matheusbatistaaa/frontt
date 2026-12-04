@@ -110,7 +110,11 @@ export const TestAiModal: React.FC<TestAiModalProps> = ({ open, onClose }) => {
       const result = await testAi(base64);
 
       setTestResult(result);
-      addLog(`Resultado: ${result.estadoFisiologico} | ${result.estadoEmocional ?? "N/A"}`);
+      const emocaoLog =
+        result.estadoFisiologico === "dormindo"
+          ? "emoção não avaliada (dormindo)"
+          : result.estadoEmocional ?? "N/A";
+      addLog(`Resultado: ${result.estadoFisiologico} | ${emocaoLog}`);
     } catch (err: any) {
       addLog(`Erro no teste: ${err?.message || err}`);
     } finally {
@@ -271,7 +275,11 @@ export const TestAiModal: React.FC<TestAiModalProps> = ({ open, onClose }) => {
 
                 <div className="p-2.5 sm:p-3 rounded" style={{ background: "#fafafa", border: `1px solid ${COLORS.line}` }}>
                   <p className="text-[11px] font-semibold mb-1" style={{ color: COLORS.slate }}>Estado Emocional</p>
-                  {testResult.estadoEmocional ? (
+                  {testResult.estadoFisiologico === "dormindo" ? (
+                    <p className="text-xs sm:text-sm" style={{ color: COLORS.slate }}>
+                      Paciente dormindo — emoção não avaliada durante o sono.
+                    </p>
+                  ) : testResult.estadoEmocional ? (
                     <>
                       <div className="flex items-center gap-2 mb-1">
                         {(() => {
@@ -291,7 +299,7 @@ export const TestAiModal: React.FC<TestAiModalProps> = ({ open, onClose }) => {
                       </p>
                     </>
                   ) : (
-                    <p className="text-xs sm:text-sm" style={{ color: COLORS.slate }}>N/A (dormindo)</p>
+                    <p className="text-xs sm:text-sm" style={{ color: COLORS.slate }}>Nenhuma emoção detectada</p>
                   )}
                 </div>
 

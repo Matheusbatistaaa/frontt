@@ -9,10 +9,13 @@ import {
   BedSingle,
   ChevronLeft,
   ChevronRight,
+  Plus,
 } from "lucide-react";
 import {
-  LineChart,
-  Line,
+  BarChart,
+  Bar,
+  Cell,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -21,13 +24,21 @@ import {
 } from "recharts";
 import { TopBar } from "../../shared/components";
 import { Bed } from "../../types";
-import { tremorEvents, moodMeta, clinicalData, vitalsData, beds as mockBeds } from "../../config/mockData";
-import { useSinaisVitais, useExpressoes, useInternacoes } from "../../hooks";
+import { moodMeta, clinicalData, beds as mockBeds } from "../../config/mockData";
+import {
+  useExpressoes,
+  useInternacoes,
+  useEventosNeurologicos,
+  registrarEventoNeurologico,
+  useResumoEmocoes,
+  type PeriodoEmocoes,
+} from "../../hooks";
 import { infoIAStyles as styles } from "./InfoIA.styles";
 import { COLORS } from "../../config/colors";
 import { detectEmotion, captureFrame, dataUrlToBase64 } from "../../lib/detection";
 import { TestAiModal } from "../../components/modals/TestAiModal";
 import { InfoIAProps } from "./info-ia.types";
+import { toast } from "sonner";
 
 type CameraState = "idle" | "starting" | "active" | "error";
 
@@ -107,8 +118,45 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
     if (match) setCurrentBed(match);
   }, [currentBed, availableBeds, internacoes]);
 
-  const { data: vitals = [] } = useSinaisVitais(currentBed.internacaoId);
   const { data: expressions = [] } = useExpressoes(currentBed.internacaoId);
+
+  const [periodoEmocoes, setPeriodoEmocoes] = useState<PeriodoEmocoes>("dia");
+  const { resumo: resumoEmocoes, isLoading: resumoLoading } = useResumoEmocoes(
+    currentBed.internacaoId,
+    periodoEmocoes
+  );
+  const {
+    data: neuroEvents = [],
+    isLoading: neuroLoading,
+    refetch: refetchNeuroEvents,
+  } = useEventosNeurologicos(currentBed.internacaoId, currentBed.id);
+
+  const [neuroTipo, setNeuroTipo] = useState("");
+  const [neuroNota, setNeuroNota] = useState("");
+  const [isSavingNeuro, setIsSavingNeuro] = useState(false);
+
+  const handleRegistrarEventoNeurologico = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!neuroTipo.trim() || isSavingNeuro) return;
+
+    setIsSavingNeuro(true);
+    try {
+      await registrarEventoNeurologico({
+        internacaoId: currentBed.internacaoId,
+        leitoId: currentBed.id,
+        tipo: neuroTipo,
+        nota: neuroNota,
+      });
+      setNeuroTipo("");
+      setNeuroNota("");
+      await refetchNeuroEvents();
+      toast.success("Evento neurológico registrado");
+    } catch {
+      toast.error("Não foi possível registrar o evento.");
+    } finally {
+      setIsSavingNeuro(false);
+    }
+  };
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -235,14 +283,6 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
     ? detectedConf
     : latestDbExpression?.confianca ?? currentBed.conf;
 
-  const vitalsChartData = vitals.length > 0
-    ? vitals.map((v) => ({
-        t: new Date(v.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        hr: v.frequencia_cardiaca ?? 0,
-        spo2: v.spo2 ?? 0,
-      }))
-    : vitalsData;
-
   const activeInternacao = useMemo(() => {
     return internacoes.find(
       (int: any) =>
@@ -359,7 +399,7 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
       </div>
 
       <div className="flex-1 flex flex-col lg:grid lg:grid-cols-2 gap-4 lg:gap-6 px-3 sm:px-6 md:px-8 py-4 sm:py-7 overflow-y-auto lg:overflow-hidden">
-        <div className="flex flex-col gap-4 overflow-y-auto">
+        <div className="flex flex-col gap-4 lg:overflow-y-auto">
           <div className="bg-white border p-3.5 sm:p-4" style={styles.card}>
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -383,60 +423,165 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
           </div>
 
           <div className="bg-white border p-3.5 sm:p-4" style={styles.card}>
-            <p className="kicker mb-3 text-xs" style={styles.chartTitle}>
-              Sinais Vitais (24h)
-            </p>
-            <ResponsiveContainer width="100%" height={180}>
-              <LineChart data={vitalsChartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={styles.chartGrid} />
-                <XAxis dataKey="t" stroke={styles.chartAxis} style={{ fontSize: 11 }} />
-                <YAxis stroke={styles.chartAxis} style={{ fontSize: 11 }} />
-                <Tooltip contentStyle={styles.chartTooltip} />
-                <Line
-                  type="monotone"
-                  dataKey="hr"
-                  stroke={styles.chartLineHr}
-                  name="FC"
-                  strokeWidth={2}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="spo2"
-                  stroke={styles.chartLineSpo2}
-                  name="SpO2"
-                  strokeWidth={2}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <p className="kicker text-xs" style={styles.chartTitle}>
+                  Emoções mais frequentes
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: COLORS.slateSoft }}>
+                  {periodoEmocoes === "dia" ? "Últimas 24 horas" : "Últimos 7 dias"}
+                </p>
+              </div>
+              <div
+                className="flex items-center gap-1 border p-0.5 rounded shrink-0"
+                style={{ background: COLORS.bg, borderColor: COLORS.line }}
+              >
+                {(["dia", "semana"] as PeriodoEmocoes[]).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setPeriodoEmocoes(p)}
+                    aria-pressed={periodoEmocoes === p}
+                    className="h-6 px-2.5 rounded-md text-[11px] font-semibold capitalize"
+                    style={{
+                      background: periodoEmocoes === p ? COLORS.orange : "transparent",
+                      color: periodoEmocoes === p ? "#FFFFFF" : COLORS.slate,
+                    }}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {resumoEmocoes.length === 0 ? (
+              <div className="flex items-center justify-center" style={{ height: 180 }}>
+                <p className="text-xs text-center px-4" style={{ color: COLORS.slateSoft }}>
+                  {resumoLoading
+                    ? "Carregando emoções…"
+                    : "Nenhuma emoção registrada no período."}
+                </p>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={resumoEmocoes} margin={{ top: 16, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={styles.chartGrid} />
+                  <XAxis
+                    dataKey="label"
+                    stroke={styles.chartAxis}
+                    style={{ fontSize: 11 }}
+                    interval={0}
+                  />
+                  <YAxis stroke={styles.chartAxis} style={{ fontSize: 11 }} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={styles.chartTooltip}
+                    formatter={(value) => [`${value} detecções`, "Total"]}
+                  />
+                  <Bar dataKey="total" name="Detecções" radius={[3, 3, 0, 0]} maxBarSize={56}>
+                    <LabelList
+                      dataKey="total"
+                      position="top"
+                      style={{ fontSize: 11, fill: COLORS.slate }}
+                    />
+                    {resumoEmocoes.map((item) => (
+                      <Cell key={item.emocao} fill={item.cor} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           <div className="bg-white border p-3.5 sm:p-4" style={styles.card}>
-            <p className="kicker mb-3 text-xs" style={styles.chartTitle}>
-              Eventos Neurológicos
-            </p>
-            <div className="space-y-2">
-              {tremorEvents.map((evt, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-2 p-2"
-                  style={styles.eventRow}
-                >
-                  <Activity size={14} color={styles.eventIconColor} />
-                  <div className="flex-1">
-                    <p className="text-xs font-semibold" style={styles.eventTitle}>
-                      {evt.tipo}
-                    </p>
-                    <p className="text-[11px]" style={styles.eventTime}>
-                      {evt.t}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <p className="kicker text-xs" style={styles.chartTitle}>
+                Eventos Neurológicos
+              </p>
+              <span
+                className="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0"
+                style={{ background: COLORS.orangeSoft, color: COLORS.orangeDark }}
+              >
+                Registro manual
+              </span>
             </div>
+            <p className="text-[11px] mb-3" style={{ color: COLORS.slateSoft }}>
+              A IA ainda não detecta estes eventos. O médico registra o ocorrido e sua anotação.
+            </p>
+
+            <form onSubmit={handleRegistrarEventoNeurologico} className="flex flex-col gap-2 mb-3">
+              <input
+                list="neuro-event-options"
+                value={neuroTipo}
+                onChange={(e) => setNeuroTipo(e.target.value)}
+                placeholder="Evento observado (ex.: tremor leve, espasmo, convulsão)"
+                className="h-8 px-2 text-xs border rounded outline-none focus:border-slate-400"
+                style={{ borderColor: COLORS.line, color: COLORS.ink }}
+              />
+              <datalist id="neuro-event-options">
+                <option value="Tremor leve" />
+                <option value="Tremor moderado" />
+                <option value="Espasmo muscular" />
+                <option value="Convulsão" />
+                <option value="Rigidez muscular" />
+                <option value="Sonolência excessiva" />
+              </datalist>
+              <textarea
+                value={neuroNota}
+                onChange={(e) => setNeuroNota(e.target.value)}
+                rows={2}
+                placeholder="Anotação do médico (duração, membro afetado, contexto...)"
+                className="px-2 py-1.5 text-xs border rounded outline-none resize-none focus:border-slate-400"
+                style={{ borderColor: COLORS.line, color: COLORS.ink }}
+              />
+              <button
+                type="submit"
+                disabled={!neuroTipo.trim() || isSavingNeuro}
+                className="h-8 px-3 text-xs font-semibold rounded flex items-center justify-center gap-1.5 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{ background: COLORS.orange }}
+              >
+                {isSavingNeuro ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                Registrar evento
+              </button>
+            </form>
+
+            {neuroLoading ? (
+              <p className="text-[11px]" style={{ color: COLORS.slateSoft }}>
+                Carregando eventos…
+              </p>
+            ) : neuroEvents.length === 0 ? (
+              <p className="text-[11px]" style={{ color: COLORS.slateSoft }}>
+                Nenhum evento registrado para este leito.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {neuroEvents.map((evt) => (
+                  <div key={evt.id} className="flex items-start gap-2 p-2" style={styles.eventRow}>
+                    <Activity size={14} color={styles.eventIconColor} className="mt-0.5 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold" style={styles.eventTitle}>
+                          {evt.tipo}
+                        </p>
+                        <p className="text-[10px] shrink-0" style={styles.eventTime}>
+                          {evt.criadoEm}
+                        </p>
+                      </div>
+                      {evt.nota && (
+                        <p
+                          className="text-[11px] mt-0.5 whitespace-pre-wrap break-words"
+                          style={{ color: COLORS.slate }}
+                        >
+                          {evt.nota}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 overflow-y-auto">
+        <div className="flex flex-col gap-4 lg:overflow-y-auto">
           <div className="bg-white border p-3.5 sm:p-4 flex flex-col gap-3" style={styles.card}>
             <div className="flex items-center justify-between">
               <p className="kicker text-xs" style={styles.chartTitle}>
@@ -548,6 +693,11 @@ export const InfoIA: React.FC<InfoIAProps> = ({ bed, onBack, onSelectBed }) => {
                   <p className="text-xs font-semibold" style={{ color: COLORS.ink }}>
                     IA Detectou: {liveMood.label}
                   </p>
+                  {detectedEmotion === "dormindo" && (
+                    <p className="text-[11px]" style={{ color: COLORS.slate }}>
+                      Emoção não avaliada durante o sono.
+                    </p>
+                  )}
                 </div>
               </div>
             )}
